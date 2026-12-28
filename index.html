@@ -416,7 +416,7 @@ function add(it) { state.items.push(it); sel = it.id; refresh(); return it; }
 async function addPhotos(files, at) {
   let n = 0;
   for (const f of files) {
-    if (!f.type.startsWith('image/')) continue;
+    if (!f.type.startsWith('image/') && !/\.(png|jpe?g|gif|webp|avif)$/i.test(f.name || '')) continue;
     try {
       let blob = f, url = URL.createObjectURL(blob), img = new Image();
       img.src = url; await img.decode();
@@ -574,12 +574,27 @@ stage.addEventListener('gesturestart', e => {
 });
 stage.addEventListener('gesturechange', e => { if (!twist) return; e.preventDefault(); twist.it.rot = +(twist.rot + e.rotation).toFixed(1); place(twist.it); });
 stage.addEventListener('gestureend', () => { if (twist) { twist = null; commit(); } });
-// paste a copied picture (a screenshot, an image copied from a website or another app) straight onto the board
-addEventListener('paste', e => {
-  const files = [...(e.clipboardData ? e.clipboardData.items : [])].filter(i => i.kind === 'file' && i.type.startsWith('image/')).map(i => i.getAsFile()).filter(Boolean);
-  if (!files.length) return;            // ordinary text: leave it to whatever is being typed in
-  e.preventDefault(); stopEditing(); if (mode) setMode(null);
-  addPhotos(files);
+// paste a copied picture (a screenshot, an image copied from a website or another app, a picture file) onto the board
+addEventListener('paste', async e => {
+  const cd = e.clipboardData; if (!cd) return;
+  const seen = new Set(), files = [];
+  for (const f of [...[...cd.items].filter(i => i.kind === 'file').map(i => i.getAsFile()), ...cd.files]) {
+    if (!f || !/^image\//.test(f.type) && !/\.(png|jpe?g|gif|webp|avif|heic)$/i.test(f.name)) continue;
+    const key = f.name + f.size; if (!seen.has(key)) { seen.add(key); files.push(f); }
+  }
+  const photoTool = $('[data-tool="photo"]');
+  if (files.length) { e.preventDefault(); stopEditing(); if (mode) setMode(null); await addPhotos(files); showTip(photoTool, 'pasted', 1600); return; }
+  // some sites copy only a link to the picture: fetch it
+  const html = cd.getData('text/html'), text = cd.getData('text/plain').trim();
+  const src = (html.match(/<img[^>]+src=["']([^"']+)["']/i) || [])[1] || (/^(https?:\/\/\S+\.(png|jpe?g|gif|webp|avif)(\?\S*)?|data:image\/\S+)$/i.test(text) ? text : '');
+  if (editing && !src) return;          // ordinary words going into the text being typed
+  e.preventDefault();
+  if (!src) return showTip(photoTool, 'copy a picture first, then paste', 2600);
+  try {
+    const blob = await (await fetch(src)).blob();
+    if (!/^image\//.test(blob.type)) throw 0;
+    stopEditing(); await addPhotos([new File([blob], 'pasted', { type: blob.type })]); showTip(photoTool, 'pasted', 1600);
+  } catch { showTip(photoTool, "that site won't share the picture. save it, then drag it in", 3600); }
 });
 stage.addEventListener('dragover', e => e.preventDefault());
 stage.addEventListener('drop', e => { e.preventDefault(); addPhotos([...e.dataTransfer.files], pt(e)); });

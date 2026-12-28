@@ -512,6 +512,9 @@ stage.addEventListener('pointerdown', e => {
   else if (el) {
     select(el.dataset.id);
     const it = cur(), now = Date.now();
+    // whatever you pick up comes to the top, so anything can sit over anything else
+    const at = state.items.indexOf(it);
+    if (at > -1 && at < state.items.length - 1) { state.items.splice(at, 1); state.items.push(it); layer.insertBefore(el, $('#lasso')); saveSoon(); }
     if (lastTap.id === it.id && now - lastTap.t < 380 && isWords(it)) { e.preventDefault(); lastTap.t = 0; startEditing(it); return; }
     lastTap = { id: it.id, t: now };
     drag = { mode: 'move', it, p, o: { ...it } };

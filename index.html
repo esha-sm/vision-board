@@ -627,13 +627,18 @@ function pasteItem(at) {
 }
 async function pasteFromMenu(at) {       // paste chosen from the menu: a copied picture if the clipboard holds one, else the copied item
   const photoTool = $('[data-tool="photo"]');
+  // Reading the clipboard from a menu needs the browser's permission (Command + V does not).
+  let allowed = 'prompt';
+  try { allowed = (await navigator.permissions.query({ name: 'clipboard-read' })).state; } catch {}
+  if (allowed === 'denied') { if (!pasteItem(at)) showTip(photoTool, 'press ⌘V to paste a picture', 3600); return; }
+  if (allowed === 'prompt') showTip(photoTool, 'click allow when chrome asks, or just press ⌘V', 6000);
   try {
     for (const entry of await navigator.clipboard.read()) {
       const type = entry.types.find(t => t.startsWith('image/'));
       if (type) { await addPhotos([new File([await entry.getType(type)], 'pasted', { type })], at); return showTip(photoTool, 'pasted', 1600); }
     }
-  } catch {}
-  if (!pasteItem(at)) showTip(photoTool, 'copy something first, then paste', 2600);
+    if (!pasteItem(at)) showTip(photoTool, 'copy something first, then paste', 2600);
+  } catch { if (!pasteItem(at)) showTip(photoTool, 'press ⌘V to paste a picture', 3600); }
 }
 stage.addEventListener('contextmenu', e => {
   if (editing || mode) return;

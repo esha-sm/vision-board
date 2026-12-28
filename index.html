@@ -161,6 +161,13 @@
   @keyframes popin { 0% { scale: .6; opacity: 0; } 65% { scale: 1.04; opacity: 1; } 100% { scale: 1; opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { #intro { display: none; } .tool, .tip { transition: none; } }
 </style>
+<script>
+  /* visitor counting (Vercel Web Analytics): only on the real site, not on a local copy */
+  if (/thevisionboard\.xyz$|\.vercel\.app$/.test(location.hostname)) {
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+    const a = document.createElement('script'); a.defer = true; a.src = '/_vercel/insights/script.js'; document.head.append(a);
+  }
+</script>
 </head>
 <body>
 <div id="intro" title="click to skip"></div>

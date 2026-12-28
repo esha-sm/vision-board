@@ -574,6 +574,13 @@ stage.addEventListener('gesturestart', e => {
 });
 stage.addEventListener('gesturechange', e => { if (!twist) return; e.preventDefault(); twist.it.rot = +(twist.rot + e.rotation).toFixed(1); place(twist.it); });
 stage.addEventListener('gestureend', () => { if (twist) { twist = null; commit(); } });
+// paste a copied picture (a screenshot, an image copied from a website or another app) straight onto the board
+addEventListener('paste', e => {
+  const files = [...(e.clipboardData ? e.clipboardData.items : [])].filter(i => i.kind === 'file' && i.type.startsWith('image/')).map(i => i.getAsFile()).filter(Boolean);
+  if (!files.length) return;            // ordinary text: leave it to whatever is being typed in
+  e.preventDefault(); stopEditing(); if (mode) setMode(null);
+  addPhotos(files);
+});
 stage.addEventListener('dragover', e => e.preventDefault());
 stage.addEventListener('drop', e => { e.preventDefault(); addPhotos([...e.dataTransfer.files], pt(e)); });
 

@@ -137,8 +137,9 @@
   .stk { width: 40px; height: 40px; padding: 4px; background: none; border: 0; border-radius: 7px; }
   .stk:hover { background: rgba(255,237,173,.16); }
   .stk img { height: 100%; object-fit: contain; }
-  .menu { position: fixed; z-index: 9; display: grid; padding: 6px; border-radius: 14px; min-width: 170px; }
-  .menu button { padding: 7px 14px 1px; border: 0; border-radius: 9px; background: none; text-align: left; }
+  .menu { position: fixed; z-index: 9; display: grid; padding: 4px; border-radius: 10px; min-width: 112px; font-size: 19px; }
+  .menu button { padding: 4px 11px 0; border: 0; border-radius: 7px; background: none; text-align: left; font: inherit; color: inherit; -webkit-text-stroke: inherit; letter-spacing: inherit; }
+  .menu.empty [data-item] { display: none; }      /* right-click on the bare page: only paste */
   .menu button:hover { background: #f1f1ee; }
 
   /* ---------- opening animation ---------- */
@@ -206,8 +207,10 @@
   <input type="file" id="file" accept="image/*" multiple hidden>
 </nav>
 <div class="menu" id="menu" hidden>
-  <button data-do="duplicate">duplicate</button>
-  <button data-do="delete">delete</button>
+  <button data-do="copy" data-item>copy</button>
+  <button data-do="paste">paste</button>
+  <button data-do="duplicate" data-item>duplicate</button>
+  <button data-do="delete" data-item>delete</button>
 </div>
 
 <script src="stickers/data.js"></script>
@@ -589,6 +592,7 @@ addEventListener('paste', async e => {
   const src = (html.match(/<img[^>]+src=["']([^"']+)["']/i) || [])[1] || (/^(https?:\/\/\S+\.(png|jpe?g|gif|webp|avif)(\?\S*)?|data:image\/\S+)$/i.test(text) ? text : '');
   if (editing && !src) return;          // ordinary words going into the text being typed
   e.preventDefault();
+  if (!src && clip && (text === MARK || !text)) { pasteItem(); return; }      // an item copied on the board
   if (!src) return showTip(photoTool, 'copy a picture first, then paste', 2600);
   try {
     const blob = await (await fetch(src)).blob();
@@ -605,17 +609,46 @@ function closeMenus() { menu.hidden = true; pop.hidden = true; wall.hidden = tru
 function layerMove(it, where) { setItems(state.items.filter(i => i !== it)); where === 'front' ? state.items.push(it) : state.items.unshift(it); refresh(); }
 function duplicate() { const it = cur(); if (!it) return; add({ ...JSON.parse(JSON.stringify(it)), id: uid(), x: it.x + 30, y: it.y + 30 }); }
 function remove() { const it = cur(); if (!it) return; setItems(state.items.filter(i => i !== it)); sel = null; refresh(); }
+/* copy and paste: an item copied here is kept in clip; a note is also put on the computer's clipboard so that
+   Command + V knows the newest thing copied was a board item and not an older picture */
+let clip = null, menuAt = null;
+const MARK = 'vision-board-item';
+function copyItem() {
+  const it = cur(); if (!it) return;
+  clip = JSON.parse(JSON.stringify(it));
+  try { navigator.clipboard.writeText(MARK).catch(() => {}); } catch {}
+}
+function pasteItem(at) {
+  if (!clip) return false;
+  const at2 = at || { x: clip.x + 30, y: clip.y + 30 };
+  add({ ...JSON.parse(JSON.stringify(clip)), id: uid(), x: at2.x, y: at2.y });
+  clip.x = at2.x; clip.y = at2.y;          // the next paste steps on from this one
+  return true;
+}
+async function pasteFromMenu(at) {       // paste chosen from the menu: a copied picture if the clipboard holds one, else the copied item
+  const photoTool = $('[data-tool="photo"]');
+  try {
+    for (const entry of await navigator.clipboard.read()) {
+      const type = entry.types.find(t => t.startsWith('image/'));
+      if (type) { await addPhotos([new File([await entry.getType(type)], 'pasted', { type })], at); return showTip(photoTool, 'pasted', 1600); }
+    }
+  } catch {}
+  if (!pasteItem(at)) showTip(photoTool, 'copy something first, then paste', 2600);
+}
 stage.addEventListener('contextmenu', e => {
-  const el = e.target.closest('.item'); if (!el || editing) return;
-  e.preventDefault(); select(el.dataset.id);
+  if (editing || mode) return;
+  const el = e.target.closest('.item');
+  e.preventDefault(); select(el ? el.dataset.id : null);
+  menuAt = pt(e); menu.classList.toggle('empty', !el);
   menu.hidden = false;
   menu.style.left = Math.min(e.clientX, innerWidth - menu.offsetWidth - 8) + 'px';
   menu.style.top = Math.min(e.clientY, innerHeight - menu.offsetHeight - 8) + 'px';
 });
 menu.onclick = e => {
   const act = e.target.dataset.do, it = cur(); menu.hidden = true;
+  if (act === 'paste') return pasteFromMenu(it ? null : menuAt);
   if (!act || !it) return;
-  if (act === 'duplicate') duplicate(); else if (act === 'delete') remove(); else layerMove(it, act);
+  if (act === 'copy') copyItem(); else if (act === 'duplicate') duplicate(); else if (act === 'delete') remove(); else layerMove(it, act);
 };
 addEventListener('pointerdown', e => { if (!e.target.closest('.menu, .pop, .tool')) closeMenus(); });
 addEventListener('keydown', e => {
@@ -628,6 +661,7 @@ addEventListener('keydown', e => {
   if (nudge) { e.preventDefault(); it.x += nudge[0] * step; it.y += nudge[1] * step; place(it); commit(); }
   else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(); }
   else if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicate(); }
+  else if (mod && e.key.toLowerCase() === 'c') copyItem();
   else if (e.key === ']') layerMove(it, 'front');
   else if (e.key === '[') layerMove(it, 'back');
 });

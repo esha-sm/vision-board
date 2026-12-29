@@ -791,11 +791,14 @@ async function savePicture(kind) {
     if (it.type === 'tape' && it.style === 3 && !pics.tapeDots) jobs.push(loadImg(TAPE_DOTS).then(im => pics.tapeDots = im));
   }
   await Promise.all(jobs); try { await document.fonts.ready; } catch {}
-  const c = document.createElement('canvas'); c.width = CW; c.height = CH;
+  // what gets saved is everything you can see in the window, not only the middle of the board
+  const VW = innerWidth / scale, VH = innerHeight / scale;
+  let W = CW, H = CH;
+  if (kind === 'laptop') H = Math.round(CW * VH / VW);      // the picture takes the shape of your window, so nothing is cut
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
-  g.fillStyle = state.paper.plain; g.fillRect(0, 0, CW, CH);
-  // the board is fitted inside the picture and centred; the paper colour fills whatever is left over
-  const k = Math.min(CW / LW, CH / LH); g.translate((CW - LW * k) / 2, (CH - LH * k) / 2); g.scale(k, k);
+  g.fillStyle = state.paper.plain; g.fillRect(0, 0, W, H);
+  const k = Math.min(W / VW, H / VH); g.translate(W / 2 - LW / 2 * k, H / 2 - LH / 2 * k); g.scale(k, k);
   for (const it of state.items) try { drawItem(g, it, pics); } catch {}
   try {
     const blob = await new Promise((res, rej) => { try { c.toBlob(b => b ? res(b) : rej(), 'image/png'); } catch (e) { rej(e); } });

@@ -112,9 +112,10 @@
 
   /* tool dock: the tools stand in a glass pill and are cut off by its lower edge */
   .dock { position: fixed; left: 50%; bottom: 22px; translate: -50% 0; height: 46px; z-index: 5; }
-  /* the two bars step out of the way while something is being moved, resized, tilted or cut */
-  .layouts, .dock { transition: opacity .18s; }
-  .busy .layouts, .busy .dock { opacity: 0; pointer-events: none; transition: opacity .18s .12s; }
+  /* click the bar itself (not one of its buttons) to tuck it away; click the small mark it leaves to bring it back */
+  .layouts.tucked, .dock.tucked { width: 40px; height: 7px; min-height: 0; padding: 0; opacity: .28; overflow: hidden; cursor: pointer; }
+  .layouts.tucked:hover, .dock.tucked:hover { opacity: .6; }
+  .tucked > :not(.dock-glass) { display: none !important; }
   .dock-glass { position: absolute; inset: 0; border-radius: 23px; }
   .tools { position: relative; height: 100%; padding: 0 12px; display: flex; align-items: center; gap: 4px; }
   .tool {
@@ -569,8 +570,10 @@ function endPointer() {
   drag = null;
 }
 stage.addEventListener('pointerup', endPointer); stage.addEventListener('pointercancel', endPointer);
-stage.addEventListener('pointerdown', () => { if (drag || lasso) document.documentElement.classList.add('busy'); });
-for (const t of ['pointerup', 'pointercancel', 'blur']) addEventListener(t, () => document.documentElement.classList.remove('busy'));
+for (const bar of [$('.layouts'), $('.dock')]) bar.addEventListener('click', e => {
+  if (bar.classList.contains('tucked')) { bar.classList.remove('tucked'); bar.title = ''; }
+  else if (!e.target.closest('button, .tip, .pop, input')) { closeMenus(); bar.classList.add('tucked'); bar.title = 'click to bring it back'; }
+});
 // tilt with the trackpad or mouse itself: point at an item and slide two fingers (or turn the mouse wheel)
 let wheelT;
 stage.addEventListener('wheel', e => {

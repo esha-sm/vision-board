@@ -49,6 +49,11 @@
 
 
   /* ---------- things on the board ---------- */
+  #hint {
+    position: fixed; inset: 0; display: grid; place-items: center; padding: 0 24px; text-align: center; pointer-events: none; user-select: none; -webkit-user-select: none;
+    font-size: clamp(32px, 3.6vw, 46px); color: var(--pen); opacity: 0; transition: opacity .6s;
+  }
+  #hint.show { opacity: .55; }
   #layer { position: absolute; left: 0; top: 0; width: 1600px; height: 1108.5px; transform-origin: 0 0; }
   [data-mode="cut"] main, [data-mode="cut"] .item { cursor: crosshair; }
   .item { position: absolute; cursor: grab; user-select: none; -webkit-user-select: none; }
@@ -163,7 +168,7 @@
   #intro.lift { animation: zoomin .75s cubic-bezier(.6,0,.35,1) forwards; }
   @keyframes zoomin { 0% { transform: scale(1); opacity: 1; } 55% { opacity: 1; } 100% { transform: scale(9); opacity: 0; } }
   @keyframes popin { 0% { scale: .6; opacity: 0; } 65% { scale: 1.04; opacity: 1; } 100% { scale: 1; opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) { #intro { display: none; } .tool, .tip { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { #intro { display: none; } .tool, .tip, #hint { transition: none; } }
 </style>
 <script>
   /* visitor counting (Vercel Web Analytics): only on the real site, not on a local copy */
@@ -195,6 +200,7 @@
 
 
 <main>
+  <div id="hint">copy a picture, paste it here</div>
   <div id="board">
     <div id="layer"><svg id="lasso"><polyline points=""/></svg></div>
   </div>
@@ -203,7 +209,7 @@
 <nav class="dock" aria-label="tools">
   <div class="dock-glass glass"></div>
   <div class="tools">
-    <button class="tool" data-tool="photo" aria-label="add photos" data-tip="add photos"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5 5 4"/></svg></button>
+    <button class="tool" data-tool="photo" aria-label="add photos" data-tip="add photos, or just paste them in"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5 5 4"/></svg></button>
     <button class="tool" data-tool="stamp" aria-label="add a sticker" data-tip="add a sticker"><svg viewBox="0 0 24 24"><path d="M12 3.6l2.5 5.3 5.8.7-4.3 4 1.1 5.8L12 16.6l-5.1 2.8L8 13.6l-4.3-4 5.8-.7z"/></svg></button>
     <button class="tool" data-tool="cut" aria-label="cut an image" data-tip="cut an image"><svg viewBox="0 0 24 24"><circle cx="6.5" cy="6.5" r="2.6"/><circle cx="6.5" cy="17.5" r="2.6"/><path d="M8.6 8.2L20 17.5M8.6 15.8L20 6.5"/></svg></button>
     <button class="tool" data-tool="tape" aria-label="add tape" data-tip="add tape"><svg viewBox="0 0 24 24"><circle cx="10" cy="11.5" r="6.5"/><circle cx="10" cy="11.5" r="2.3"/><path d="M10 18h10.5v-4"/></svg></button>
@@ -391,6 +397,7 @@ function renderAll() {
     layer.append(el); fill(it);
   }
   layer.append($('#lasso'));
+  if (state.pages.flat().length) $('#hint').classList.remove('show');
   markSel();
 }
 function select(id) { if (sel !== id) { sel = id; markSel(); } }
@@ -694,7 +701,9 @@ const tip = $('.tip'), dock = $('.dock');
 let tipT;
 const centreOf = tool => { const r = tool.getBoundingClientRect(), d = dock.getBoundingClientRect(); return r.left + r.width / 2 - d.left + 'px'; };
 function showTip(tool, text, ms) {
-  clearTimeout(tipT); tip.textContent = text; tip.style.left = centreOf(tool); tip.classList.add('show');
+  clearTimeout(tipT); tip.textContent = text;
+  const r = tool.getBoundingClientRect(), half = tip.offsetWidth / 2 + 8;      // kept inside the window on a narrow screen
+  tip.style.left = Math.max(half, Math.min(innerWidth - half, r.left + r.width / 2)) - dock.getBoundingClientRect().left + 'px'; tip.classList.add('show');
   if (ms) tipT = setTimeout(restTip, ms);
 }
 function hideTip() { clearTimeout(tipT); tip.classList.remove('show'); }
@@ -882,7 +891,12 @@ async function loadBoard() {
   hist = [snap()];
   applyPaper(); renderAll();
 }
-loadBoard();
+// an empty board says, once the opening is over, that pictures can be pasted; it goes when the first thing is added
+async function pasteHint() {
+  if (!intro.hidden) await new Promise(res => new MutationObserver((_, o) => { if (intro.hidden) { o.disconnect(); res(); } }).observe(intro, { attributes: true, attributeFilter: ['hidden'] }));
+  if (!state.pages.flat().length) $('#hint').classList.add('show');
+}
+loadBoard().then(pasteHint);
 </script>
 </body>
 </html>
